@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>英语修机大作战 · 逃出庄园</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#000; color:#eee; overflow:hidden; height:100vh; }
+  #map { position:relative; width:100vw; height:100vh; background:url('bg.jpg') center/cover no-repeat; filter:brightness(0.85); }
+  #hud { position:fixed; top:0; left:0; right:0; z-index:20; display:flex; justify-content:space-between; align-items:center; padding:10px 18px; background:linear-gradient(180deg, rgba(0,0,0,0.75), transparent); font-size:14px; }
+  #hud b { color:#f5a623; }
+  #progressWrap { flex:1; margin:0 16px; background:#0f3460; height:16px; border-radius:8px; overflow:hidden; max-width:380px; }
+  #progressBar { height:100%; width:0%; background:linear-gradient(90deg,#e94560,#f5a623); transition:width .3s; }
+  .spot { position:absolute; transform:translate(-50%,-50%); width:90px; text-align:center; cursor:pointer; z-index:10; transition:transform .2s; }
+  .spot:hover { transform:translate(-50%,-50%) scale(1.1); }
+  .spot .avatar { width:72px; height:72px; margin:0 auto; border-radius:50%; border:3px solid #777; background:#1a1a2e center/cover no-repeat; box-shadow:0 0 12px rgba(0,0,0,0.8); position:relative; overflow:hidden; }
+  .spot .avatar img { width:100%; height:100%; object-fit:cover; display:block; }
+  .spot .label { margin-top:4px; font-size:12px; color:#fff; text-shadow:0 0 4px #000,0 0 8px #000; font-weight:bold; white-space:nowrap; }
+  .spot.active .avatar { border-color:#f5a623; box-shadow:0 0 20px #f5a623; animation:pulse 1s infinite alternate; }
+  .spot.done .avatar { border-color:#4ade80; box-shadow:0 0 16px #4ade80; }
+  .spot.done::after { content:"✅"; position:absolute; top:-4px; right:8px; font-size:18px; }
+  @keyframes pulse { from{box-shadow:0 0 10px #f5a623;} to{box-shadow:0 0 26px #f5a623;} }
+  #modalMask { position:fixed; inset:0; z-index:40; background:rgba(0,0,0,0.72); display:none; justify-content:center; align-items:center; }
+  #modal { width:720px; max-width:94vw; background:#16213e; border:2px solid #0f3460; border-radius:14px; padding:22px; box-shadow:0 0 40px #0f3460; }
+  #modalTag { font-size:13px; color:#f5a623; margin-bottom:6px; display:flex; justify-content:space-between; }
+  #question { font-size:17px; text-align:center; margin:12px 0 16px; min-height:56px; line-height:1.5; white-space:pre-line; }
+  #options { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button.opt { padding:11px; background:#0f3460; color:#eee; border:2px solid #1a1a2e; border-radius:8px; cursor:pointer; font-size:14px; text-align:left; }
+  button.opt:hover { background:#e94560; }
+  button.opt:disabled { opacity:0.35; cursor:not-allowed; background:#333; }
+  #msg { text-align:center; margin-top:12px; height:22px; font-size:14px; }
+  #timerBox { font-size:15px; color:#f5a623; }
+  #timerBox.danger { color:#f87171; animation:pulse .5s infinite alternate; }
+  #hunter { position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; background:rgba(80,0,0,0.92); flex-direction:column; animation:redFlash .2s infinite alternate; }
+  #hunter img { max-width:70vw; max-height:70vh; border:4px solid #f87171; border-radius:12px; box-shadow:0 0 80px #f87171; }
+  #hunterText { margin-top:14px; font-size:54px; font-weight:900; color:#fff; letter-spacing:8px; text-shadow:0 0 12px #f87171,0 0 28px #e94560,0 0 50px #e94560; animation:shake .25s infinite; }
+  @keyframes shake { 0%{transform:translate(0,0) rotate(0);} 25%{transform:translate(-4px,2px) rotate(-1deg);} 50%{transform:translate(4px,-2px) rotate(1deg);} 75%{transform:translate(-3px,-2px) rotate(-0.5deg);} 100%{transform:translate(0,0) rotate(0);} }
+  @keyframes redFlash { from{background:rgba(80,0,0,0.92);} to{background:rgba(160,0,0,0.98);} }
+  #escape { position:fixed; inset:0; z-index:70; display:none; justify-content:center; align-items:center; flex-direction:column; background:radial-gradient(circle at center, rgba(20,60,30,0.92), rgba(0,0,0,0.97)); animation:escapeGlow 2s infinite alternate; }
+  @keyframes escapeGlow { from{background:radial-gradient(circle at center, rgba(20,60,30,0.92), rgba(0,0,0,0.97));} to{background:radial-gradient(circle at center, rgba(40,110,60,0.95), rgba(0,0,0,0.98));} }
+  #escape h1 { font-size:72px; margin:0; color:#4ade80; letter-spacing:12px; font-weight:900; text-shadow:0 0 16px #4ade80,0 0 40px #22c55e,0 0 70px #16a34a; animation:scaleIn .8s ease-out; }
+  #escape h2 { font-size:28px; margin:18px 0 0; color:#fff; letter-spacing:6px; text-shadow:0 0 10px #4ade80; }
+  #escape p { margin-top:22px; color:#cbd5e1; font-size:15px; }
+  #escape button { margin-top:28px; padding:12px 34px; background:#4ade80; color:#052e16; border:none; border-radius:10px; font-size:18px; font-weight:bold; cursor:pointer; box-shadow:0 0 20px #4ade80; }
+  @keyframes scaleIn { from{transform:scale(0.4); opacity:0;} to{transform:scale(1); opacity:1;} }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="hud">
+  <span>修机进度：<b id="pct">0%</b></span>
+  <div id="progressWrap"><div id="progressBar"></div></div>
+  <span>剩余机器：<b id="leftCount">7</b> 台</span>
+</div>
+<div id="spots"></div>
+<div id="modalMask">
+  <div id="modal">
+    <div id="modalTag">
+      <span id="groupTitle"></span>
+      <span id="timerBox">本题倒计时：<b id="timer">20</b>s</span>
+    </div>
+    <div id="question"></div>
+    <div id="options"></div>
+    <div id="msg"></div>
+  </div>
+</div>
+<div id="hunter">
+  <img id="hunterImg" src="红夫人.jpg" alt="红夫人袭击">
+  <div id="hunterText">恐惧震慑</div>
+</div>
+<div id="escape">
+  <h1>逃脱成功</h1>
+  <h2>成功离开庄园</h2>
+  <p>7台密码机全部修完，你从大门逃出去了！</p>
+  <button onclick="location.reload()">再来一局</button>
+</div>
+
+<script>
+const SPOTS = [
+  { name:"废墟", img:"s1.jpg", x:40, y:22, group:0 },
+  { name:"小木屋", img:"s2.jpg", x:79, y:29, group:1 },
+  { name:"女神像", img:"s3.jpg", x:24, y:38, group:2 },
+  { name:"小木屋废墟", img:"s4.jpg", x:80, y:52, group:3 },
+  { name:"鸟笼", img:"s5.jpg", x:50, y:64, group:4 },
+  { name:"女神像废墟", img:"s6.jpg", x:22, y:68, group:5 },
+  { name:"大门三板", img:"s7.jpg", x:66, y:78, group:6 }
+];
+
+const GROUPS = [
+  { tag:"一、匹配题", questions:[
+    {q:"Make sure you turn off the lights before going out.", opts:["I'll help organize the event.","Sure, I usually check all the lights before leaving the office.","Walking.","It's alright. Everyone learns at their own pace."], a:1},
+    {q:"How's work been treating you lately?", opts:["It's been challenging, but I'm learning a lot.","Glad to help prepare the materials.","I can help you make the schedule.","Sorry, I hurt my arm last week."], a:0},
+    {q:"I don't know how to ask local businesses for sponsorship.", opts:["I'll show you how to get support from local businesses.","I'll help organize the event.","Sure, I can check the proposal.","Walking."], a:0},
+    {q:"I have trouble making the volunteer schedule.", opts:["I can help you make the schedule.","It's alright. Everyone learns at their own pace.","Sorry, I hurt my arm last week.","Glad to help prepare the materials."], a:0},
+    {q:"Which do you prefer, walking or driving?", opts:["Walking.","Sure, I can check the proposal.","I'll help organize the event.","It's been challenging, but I'm learning a lot."], a:0},
+    {q:"Could you help me lift the heavy box?", opts:["Sorry, I hurt my arm last week.","Walking.","Sure, I usually check all the lights before leaving the office.","I'll show you how to get support from local businesses."], a:0},
+    {q:"I'm upset! I'm not improving as quickly as I'd like.", opts:["It's alright. Everyone learns at their own pace.","I can help you make the schedule.","Glad to help prepare the materials.","Sure, I can check the proposal."], a:0},
+    {q:"Could you help me prepare the workshop materials?", opts:["Glad to help prepare the materials.","Walking.","I'll help organize the event.","Sorry, I hurt my arm last week."], a:0},
+    {q:"Can you help me check the project proposal?", opts:["Sure, I can check the proposal.","It's alright. Everyone learns at their own pace.","I'll show you how to get support from local businesses.","I can help you make the schedule."], a:0},
+    {q:"Would you mind helping me organize the community clean-up event?", opts:["I'll help organize the event.","Walking.","Sure, I usually check all the lights before leaving the office.","Glad to help prepare the materials."], a:0}
+  ]},
+  { tag:"二、职场情境应答", questions:[
+    {q:"My supervisor never says anything about my work, so I don't know if I'm doing it right.", opts:["Why not ask him for a short feedback talk? That will help you know what to improve.","Just keep quiet and wait. Maybe he will notice you one day.","He must dislike you. That's why he keeps silent.","You should write to complain about him."], a:0},
+    {q:"I'm working overtime every day and I feel very tired.", opts:["You're young, so you can work as many hours as you like.","Take it easy and get some rest. Why not talk to your supervisor about the workload?","Working overtime is normal, so stop complaining.","Why not leave the internship at once?"], a:1},
+    {q:"I might need to make many changes to my work to meet the standards. I feel like I'm not doing well enough.", opts:["You'd better give up. The standards are too high for you.","Nobody really cares about those standards.","It's not as bad as you think. Ask your mentor what to change and take it step by step.","That's because you didn't study hard enough at school."], a:2},
+    {q:"I have too many boring tasks to do at work, and I don't think I'm doing anything important.", opts:["Boring tasks are a waste of time. You should ask for a better job.","Don't worry. Everyone starts with small tasks, and they help you learn the business.","That's your own problem, not mine.","If I were you, I would just quit."], a:1},
+    {q:"I made a mistake in the report and my manager was angry with me.", opts:["You should hide it and hope nobody finds out.","It's your manager's fault for not checking it carefully.","That's too bad. You'll surely be asked to leave.","Cheer up. Everyone makes mistakes; just tell your manager how you will fix it."], a:3}
+  ]},
+  { tag:"三、语法填空", questions:[
+    {q:"each piece was made by a skilled ____ (craft)", opts:["craftsman","crafting","crafted","crafts"], a:0},
+    {q:"The meeting room will be ____ (decoration) with paintings and fresh flowers next week.", opts:["decorated","decorating","decoration","decorate"], a:0},
+    {q:"After the project, we hope to ____ (pursuit) a long-term partnership with you.", opts:["pursue","pursuit","pursuing","pursued"], a:0},
+    {q:"We also need ____ (continuously) support from your technical team.", opts:["continuous","continuously","continue","continued"], a:0},
+    {q:"Your new plan really ____ (impressive) us.", opts:["impressed","impressive","impress","impressing"], a:0}
+  ]},
+  { tag:"四、词组互译", questions:[
+    {q:"“智能家居”的英文是？", opts:["smart home","safety check","online safety","head start"], a:0},
+    {q:"“在......结束之前”的英文是？", opts:["by the end of","in addition to","at one point","according to"], a:0},
+    {q:"“网络安全”的英文是？", opts:["online safety","smart home","safety check","work ethic"], a:0},
+    {q:"“有道理，说得通”的英文是？", opts:["make sense","make a mistake","make a difference","pay attention to"], a:0},
+    {q:"“安全检查”的英文是？", opts:["safety check","online safety","go over","check for mistakes"], a:0},
+    {q:"“除了......之外(还)”的英文是？", opts:["in addition to","by the end of","according to","in pursuit of"], a:0},
+    {q:"“使世代相传；流传”的英文是？", opts:["pass down","set up","go over","draw to a close"], a:0},
+    {q:"“仔细检查”的英文是？", opts:["go over","check for mistakes","pay attention to","prepare for"], a:0},
+    {q:"“为......做准备”的英文是？", opts:["prepare for","set up","pass down","depart"], a:0},
+    {q:"“起步前的优势”的英文是？", opts:["head start","work ethic","perfect skills","text message"], a:0},
+    {q:"“乐于做某事”的英文是？", opts:["happy to do sth","have difficulties with sth","take pride in","specialize in sth."], a:0},
+    {q:"“在......方面有困难”的英文是？", opts:["have difficulties with sth","happy to do sth","take pride in","on one's mind"], a:0},
+    {q:"“以...为骄傲”的英文是？", opts:["take pride in","on one's mind","set up","rich in"], a:0},
+    {q:"“惦念，挂在心上”的英文是？", opts:["on one's mind","take pride in","no wonder","at one point"], a:0},
+    {q:"“建立，设置”的英文是？", opts:["set up","pass down","go over","prepare for"], a:0},
+    {q:"“富含......”的英文是？", opts:["rich in","full of","no wonder","known for"], a:0},
+    {q:"“难怪”的英文是？", opts:["no wonder","no doubt","no matter","surprisingly"], a:0},
+    {q:"“犯错”的英文是？", opts:["make a mistake","make sense","make a difference","check for mistakes"], a:0},
+    {q:"“充满”的英文是？", opts:["be full of / filled with","rich in","in addition to","according to"], a:0},
+    {q:"“一度”的英文是？", opts:["at one point","by the end of","in pursuit of","draw to a close"], a:0},
+    {q:"make a difference 的中文是？", opts:["产生影响；带来改变","犯错误","注意","根据"], a:0},
+    {q:"technical excellence 的中文是？", opts:["技术卓越；技术精湛","职业道德","完善技能","创新能力"], a:0},
+    {q:"pay attention to 的中文是？", opts:["注意","追求","专攻","短信"], a:0},
+    {q:"according to 的中文是？", opts:["根据；按照","接近尾声","引人入胜的故事","遵守严格规定"], a:0},
+    {q:"draw to a close 的中文是？", opts:["接近尾声；即将结束","产生影响","专门从事","完善技能"], a:0},
+    {q:"an engaging story 的中文是？", opts:["引人入胜的故事","职业道德","短信","创新能力"], a:0},
+    {q:"in pursuit of 的中文是？", opts:["追求，寻求","注意","根据","遵守严格规定"], a:0},
+    {q:"perfect skills 的中文是？", opts:["完善技能","技术卓越","职业道德","短信"], a:0},
+    {q:"work ethic 的中文是？", opts:["职业道德","创新能力","完善技能","专门从事"], a:0},
+    {q:"specialize in sth. 的中文是？", opts:["专门从事某事；专攻","完善技能","遵守严格规定","追求"], a:0},
+    {q:"text message 的中文是？", opts:["短信","职业道德","引人入胜的故事","创新能力"], a:0},
+    {q:"follow strict rules 的中文是？", opts:["遵守严格规定","追求","完善技能","技术卓越"], a:0},
+    {q:"ability to innovate 的中文是？", opts:["创新能力","职业道德","完善技能","短信"], a:0}
+  ]},
+  { tag:"五、单项选择", questions:[
+    {q:"His constant desire to ____ and experiment sets himself apart from most engineers.", opts:["innovation","innovating","innovate","innovative"], a:2},
+    {q:"We need to ____ more information on the event before making a decision.", opts:["inform","gather","take","contact"], a:1},
+    {q:"A skilled doctor can solve the ____ problems with the simplest means.", opts:["most challenging","least challenging","more challenging","less challenging"], a:0},
+    {q:"—I'm afraid I didn't do well in my midterm exam. —____. It's not the end of the world. Work harder!", opts:["You bet.","Not at all.","Come on!","No way."], a:2},
+    {q:"Please ____ me if you have any questions about our project.", opts:["advise","talk","speak","contact"], a:3},
+    {q:"Craftspeople study day after day, year after year, ____ improving products in their work.", opts:["finally","willingly","continuously","actually"], a:2},
+    {q:"After two years of training, his performance was ____ than expected.", opts:["excellent","more excellent","most excellent","the most excellent"], a:1},
+    {q:"This process is often ____ to as quality control.", opts:["kept","turned","referred","applied"], a:2},
+    {q:"Our ____ is known for its high product quality and reliability.", opts:["employee","brand","participant","issue"], a:1},
+    {q:"—I am afraid I must give up my dream of becoming an artist, Mum. —____. No dream is too big, and no dreamer is too small.", opts:["Don't lose heart.","Don't mention it.","That's unusual.","You must be joking."], a:0},
+    {q:"She has developed a lot of ____ in Beijing opera due to repeated practice.", opts:["information","suggestions","know-how","questions"], a:2},
+    {q:"—Surprisingly, I've managed to finish the painting by myself. —____ I told you it was easy.", opts:["It doesn't matter.","Guess what?","There you are!","With pleasure."], a:2},
+    {q:"She is a professionally ____ social worker.", opts:["qualified","satisfied","simplified","terrified"], a:0},
+    {q:"I helped my mother ____ the living room before the guests arrived.", opts:["tidy up","tidy out","tidy down","tidy away"], a:0},
+    {q:"—I'm afraid I've got a terrible cold. —____ Let's go to see a doctor and have a check.", opts:["Take your time.","Take it easy.","Don't mention it.","Don't bother."], a:1},
+    {q:"The fact that he is so young makes his achievements even more ____.", opts:["creative","expensive","effective","impressive"], a:3},
+    {q:"After hearing the good news, he looked ____ and showed his satisfaction.", opts:["content","sad","angry","disappointed"], a:0},
+    {q:"She ____ with happiness when she heard the good news.", opts:["annoyed","scared","grinned","hesitated"], a:2},
+    {q:"I often see her working hard in her spare time. ____ she has won scholarships from time to time.", opts:["No matter","Surprisingly","No doubt","No wonder"], a:3},
+    {q:"Reading books on different cultures can significantly ____ your knowledge of the world.", opts:["show","enrich","explain","add"], a:1}
+  ]},
+  { tag:"六、选词填空", questions:[
+    {q:"Serious ____ arose during the development of the new product.", opts:["issues","obstacles","mistakes","departures"], a:0},
+    {q:"She's well ____ and perfectly suited for the job at hand.", opts:["qualified","enriched","expanded","known for"], a:0},
+    {q:"They are continuing to ____ the range of goods and services they offer.", opts:["expand","enrich","depart","go over"], a:0},
+    {q:"This machine is used for ____ precision tools.", opts:["manufacturing","preparing","checking","passing down"], a:0},
+    {q:"In the history of education, humans made a special effort to ____ their valuable traditions.", opts:["pass down","go over","check for mistakes","depart"], a:0},
+    {q:"So far, we have managed to overcome all the ____.", opts:["obstacles","issues","mistakes","departures"], a:0},
+    {q:"____ your event plan and make any necessary adjustments.", opts:["Go over","According to","Check for mistakes","Prepare for"], a:0},
+    {q:"She is best ____ her achievements in the research of the human brain.", opts:["known for","rich in","preparing for","qualified"], a:0},
+    {q:"We are all ____ the launch of the new products now.", opts:["preparing for","going over","departing","enriching"], a:0},
+    {q:"The company works ____ to meet its goals and serve its customers.", opts:["effectively","continuously","surprisingly","according to"], a:0},
+    {q:"Community service helps ____ the lives of those in need.", opts:["enrich","expand","depart","qualify"], a:0},
+    {q:"China is ____ traditions and unique customs.", opts:["rich in","known for","full of","according to"], a:0},
+    {q:"Remember to ____ before handing in your project proposal.", opts:["check for mistakes","go over","pass down","prepare for"], a:0},
+    {q:"She waited until the last guest had ____.", opts:["departed","expanded","enriched","qualified"], a:0},
+    {q:"____ this plan, extra buses will be on duty during the holiday.", opts:["According to","Go over","Known for","Rich in"], a:0}
+  ]},
+  { tag:"七、句子翻译", questions:[
+    { zh:"除了这些品质外，当代的工匠们还因他们的工作道德、质量追求、团队合作和创新能力而闻名。",
+      en:"In addition to these qualities, modern craft workers are also known for their work ethic, pursuit of quality, good teamwork, and ability to innovate.",
+      wrongZh:["他们的工艺为质量控制树立了标杆，极大地影响了许多全球行业。","德国的设计和制造是质量、精度和技术卓越的代名词。","古代工匠以其创造力、精湛技艺和对手艺的执着专注而闻名。"],
+      wrongEn:["Their craftsmanship sets a benchmark for quality control that has greatly influenced many global industries.","German design and manufacturing are synonymous with quality, precision, and technical excellence.","The ancient craftsmen were known for their creativity, outstanding skills and dedication to their craft."]},
+    { zh:"他们的工艺为质量控制树立了标杆，极大地影响了许多全球行业。",
+      en:"Their craftsmanship sets a benchmark for quality control that has greatly influenced many global industries.",
+      wrongZh:["除了这些品质外，当代的工匠们还因他们的工作道德、质量追求、团队合作和创新能力而闻名。","德国的设计和制造是质量、精度和技术卓越的代名词。","在吴博士的协助和我们团队的合作下，我们很快解决了这个问题。"],
+      wrongEn:["In addition to these qualities, modern craft workers are also known for their work ethic, pursuit of quality, good teamwork, and ability to innovate.","German design and manufacturing are synonymous with quality, precision, and technical excellence.","With Dr. Wu's assistance and our team's collaboration, we quickly fixed the issue."]},
+    { zh:"德国的设计和制造是质量、精度和技术卓越的代名词。",
+      en:"German design and manufacturing are synonymous with quality, precision, and technical excellence.",
+      wrongZh:["古代工匠以其创造力、精湛技艺和对手艺的执着专注而闻名。","他们的工艺为质量控制树立了标杆，极大地影响了许多全球行业。","随着这一天的结束，客人们带着对我们技术更好的理解离开了。"],
+      wrongEn:["The ancient craftsmen were known for their creativity, outstanding skills and dedication to their craft.","Their craftsmanship sets a benchmark for quality control that has greatly influenced many global industries.","As the day drew to a close, guests departed content and better informed about our technology."]},
+    { zh:"古代工匠以其创造力、精湛技艺和对手艺的执着专注而闻名。",
+      en:"The ancient craftsmen were known for their creativity, outstanding skills and dedication to their craft.",
+      wrongZh:["德国的设计和制造是质量、精度和技术卓越的代名词。","他们就使用新技术工具解决计算机问题编了一个引人入胜的故事。","在吴博士的协助和我们团队的合作下，我们很快解决了这个问题。"],
+      wrongEn:["German design and manufacturing are synonymous with quality, precision, and technical excellence.","They created an engaging story about solving computer issues using new tech tools.","With Dr. Wu's assistance and our team's collaboration, we quickly fixed the issue."]},
+    { zh:"在吴博士的协助和我们团队的合作下，我们很快解决了这个问题。",
+      en:"With Dr. Wu's assistance and our team's collaboration, we quickly fixed the issue.",
+      wrongZh:["随着这一天的结束，客人们带着对我们技术更好的理解离开了。","他们就使用新技术工具解决计算机问题编了一个引人入胜的故事。","在海泰克，我们相信在创新的同时也要支持我们的社区。"],
+      wrongEn:["As the day drew to a close, guests departed content and better informed about our technology.","They created an engaging story about solving computer issues using new tech tools.","At HiTech, a leading company in healthcare and computer security, we believe in supporting our community while also innovating."]}
+  ]}
+];
+
+const doneGroups = new Set();
+let currentGroup = -1, qIndex = 0, timer = 20, timerInterval = null;
+let modalOpen = false, attacking = false;
+let wrongChoicesThisQuestion = new Set();
+let currentAnswerText = null;
+const $ = id => document.getElementById(id);
+
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+
+function renderSpots(){
+  const container = $("spots"); container.innerHTML = "";
+  SPOTS.forEach((s,i)=>{
+    const div = document.createElement("div");
+    div.className = "spot"; div.style.left = s.x+"%"; div.style.top = s.y+"%"; div.id = "spot"+i;
+    div.innerHTML = `<div class="avatar"><img src="${s.img}" alt="${s.name}" onerror="this.style.display='none'"></div><div class="label">${s.name}<br><span style="color:#f5a623">${GROUPS[s.group].tag}</span></div>`;
+    div.onclick = ()=>openGroup(s.group);
+    container.appendChild(div);
+  });
+  updateHUD();
+}
+
+function updateHUD(){
+  $("leftCount").textContent = 7 - doneGroups.size;
+  const pct = Math.round(doneGroups.size/7*100);
+  $("pct").textContent = pct+"%";
+  $("progressBar").style.width = pct+"%";
+  SPOTS.forEach((s,i)=>{
+    const el = $("spot"+i);
+    el.classList.remove("done","active");
+    if(doneGroups.has(s.group)) el.classList.add("done");
+    else if(s.group === currentGroup) el.classList.add("active");
+  });
+}
+
+function openGroup(groupId){
+  if(doneGroups.has(groupId) || attacking) return;
+  currentGroup = groupId; qIndex = 0; wrongChoicesThisQuestion.clear();
+  modalOpen = true; $("modalMask").style.display = "flex";
+  updateHUD(); showQuestion();
+}
+
+function showQuestion(){
+  const g = GROUPS[currentGroup], q = g.questions[qIndex];
+  $("groupTitle").textContent = `${g.tag} （第 ${qIndex+1}/${g.questions.length} 题）`;
+  $("msg").textContent = ""; wrongChoicesThisQuestion.clear();
+  const opts = $("options"); opts.innerHTML = "";
+
+  if(currentGroup === 6){
+    const zhToEn = Math.random() < 0.5;
+    if(zhToEn){
+      $("question").textContent = "请选出下面中文对应的英文：\n" + q.zh;
+      currentAnswerText = q.en;
+      shuffle([q.en, ...q.wrongEn]).forEach(text=>{
+        const b = document.createElement("button"); b.className="opt"; b.textContent=text;
+        b.onclick = ()=>answer(text === currentAnswerText, b, text); opts.appendChild(b);
+      });
+    } else {
+      $("question").textContent = "请选出下面英文对应的中文：\n" + q.en;
+      currentAnswerText = q.zh;
+      shuffle([q.zh, ...q.wrongZh]).forEach(text=>{
+        const b = document.createElement("button"); b.className="opt"; b.textContent=text;
+        b.onclick = ()=>answer(text === currentAnswerText, b, text); opts.appendChild(b);
+      });
+    }
+  } else {
+    $("question").textContent = q.q;
+    currentAnswerText = q.opts[q.a];
+    shuffle(q.opts).forEach(text=>{
+      const b = document.createElement("button"); b.className="opt"; b.textContent=text;
+      b.onclick = ()=>answer(text === currentAnswerText, b, text); opts.appendChild(b);
+    });
+  }
+  startTimer();
+}
+
+function startTimer(){
+  clearInterval(timerInterval);
+  timer = 20; $("timer").textContent = timer;
+  $("timerBox").classList.remove("danger");
+  timerInterval = setInterval(()=>{
+    if(!modalOpen || attacking) return;
+    timer--; $("timer").textContent = timer;
+    if(timer <= 5) $("timerBox").classList.add("danger");
+    if(timer <= 0){ clearInterval(timerInterval); timeoutAttack(); }
+  }, 1000);
+}
+
+function answer(correct, btn, text){
+  if(!modalOpen || attacking) return;
+  if(correct){
+    clearInterval(timerInterval);
+    $("msg").textContent = "✅ 答对了！继续修机..."; $("msg").style.color = "#4ade80";
+    setTimeout(()=>{
+      qIndex++;
+      if(qIndex >= GROUPS[currentGroup].questions.length){
+        doneGroups.add(currentGroup); closeModal();
+        if(doneGroups.size >= 7) win();
+        return;
+      }
+      showQuestion();
+    }, 500);
+    return;
+  }
+  wrongChoicesThisQuestion.add(text);
+  btn.disabled = true;
+  $("msg").textContent = "❌ 答错了！请继续选到答对为止"; $("msg").style.color = "#f87171";
+  if(wrongChoicesThisQuestion.size >= 3){
+    timer = 1; $("timer").textContent = timer; $("timerBox").classList.add("danger");
+  } else {
+    timer = Math.max(1, timer - 5); $("timer").textContent = timer;
+  }
+  if(wrongChoicesThisQuestion.size >= 4){
+    clearInterval(timerInterval); timeoutAttack();
+  }
+}
+
+function timeoutAttack(){
+  if(attacking) return;
+  attacking = true; modalOpen = false; clearInterval(timerInterval);
+  $("hunter").style.display = "flex";
+  setTimeout(()=>{
+    $("hunter").style.display = "none";
+    attacking = false; qIndex = 0; wrongChoicesThisQuestion.clear();
+    modalOpen = true; showQuestion();
+  }, 2200);
+}
+
+function closeModal(){
+  modalOpen = false; clearInterval(timerInterval);
+  $("modalMask").style.display = "none";
+  currentGroup = -1; updateHUD();
+}
+
+function win(){
+  clearInterval(timerInterval); $("modalMask").style.display = "none";
+  $("escape").style.display = "flex";
+}
+
+renderSpots();
+</script>
+</body>
+</html>
